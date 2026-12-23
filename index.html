@@ -562,9 +562,9 @@
       const CARD = {
         title: "Merry Christmas",
         lines: [
-          "Chúc bạn một mùa Giáng sinh",
+          "Chúc bạn và gia đình một mùa Giáng Sinh",
           "thật an lành, nhiều hạnh phúc,",
-          "và chúc cho bạn mọi điều tốt đẹp",
+          "và chúc bạn mọi điều tốt đẹp nhất",
           "trên chặng đường phía trước.",
         ],
         sign: "Lăng Nguyên",
@@ -4439,53 +4439,45 @@
               s: R(0.8, 2.2),
             });
         }
-        // Màn kết: lấy điểm ảnh của chữ rồi cho hạt bay từ giữa trời vào đúng vị trí
+        // Màn kết: chữ 1 hàng. Hạt tụ lại thành chữ (vẽ trên c7), sau đó 1 canvas riêng độ nét cao hiện chữ đè lên
         function finale() {
-          const { vw, vh } = st,
+          const { vw, vh, by, th } = st,
             text = CARD.finale,
-            tall = vw < vh,
-            words = text.split(" "),
-            lines =
-              tall && words.length > 1
-                ? [
-                    words.slice(0, Math.ceil(words.length / 2)).join(" "),
-                    words.slice(Math.ceil(words.length / 2)).join(" "),
-                  ]
-                : [text];
+            H = Math.ceil(vh * 0.2);
+          // 1) vẽ chữ nháp để lấy toạ độ cho các hạt
           const o = document.createElement("canvas");
           o.width = Math.ceil(vw);
-          o.height = Math.ceil(vh * 0.34);
+          o.height = H;
           const x = o.getContext("2d");
-          let fs = Math.min(
-            tall ? vw * 0.27 : vw * 0.11,
-            vh * (lines.length > 1 ? 0.11 : 0.17),
-          );
-          const font = () =>
-            (x.font = fs + 'px "Great Vibes","Brush Script MT",cursive');
-          font();
-          const wmax = Math.max(...lines.map((l) => x.measureText(l).width));
-          if (wmax > vw * 0.9) {
-            fs *= (vw * 0.9) / wmax;
-            font();
-          }
-          x.textAlign = "center";
-          x.textBaseline = "middle";
-          x.fillStyle = "#ffe3a1";
-          const lh = fs * 0.95;
-          lines.forEach((l, i) =>
-            x.fillText(
-              l,
-              o.width / 2,
-              o.height / 2 + (i - (lines.length - 1) / 2) * lh,
-            ),
-          );
-          const d = x.getImageData(0, 0, o.width, o.height).data,
-            step = Math.max(2, Math.round(fs / 32));
+          let fs = Math.min(vw * 0.2, vh * 0.14);
+          const font = (c) => {
+            c.font = fs + 'px "Great Vibes","Brush Script MT",cursive';
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+          };
+          font(x);
+          const w = x.measureText(text).width;
+          if (w > vw * 0.9) {
+            fs *= (vw * 0.9) / w;
+            font(x);
+          } // dài quá thì co lại cho vừa 1 hàng
+          x.fillStyle = "#fff";
+          x.fillText(text, vw / 2, H / 2);
+          const d = x.getImageData(0, 0, o.width, H).data,
+            step = Math.max(2, Math.round(fs / 30));
           let pts = [];
-          for (let py = 0; py < o.height; py += step)
+          for (let py = 0; py < H; py += step)
             for (let px = 0; px < o.width; px += step)
               if (d[(py * o.width + px) * 4 + 3] > 130) pts.push([px, py]);
-          /* fill = màu ruột (trên -> dưới), edge = viền, halo = quầng sáng, dots = chỉ số màu hạt trong COLS */
+          const max = [600, 1100, 1600][SH.q];
+          if (pts.length > max) {
+            const e = pts.length / max;
+            pts = Array.from({ length: max }, (_, i) => pts[(i * e) | 0]);
+          }
+          // đặt chữ vào khoảng giữa hàng nút phía trên và ngôi sao đỉnh cây
+          const cy = Math.max(64 + H * 0.35, (64 + by - th) / 2),
+            top = cy - H / 2;
+          // 2) lớp chữ nét cao theo đúng mật độ điểm ảnh của điện thoại (nên không bị nhoè)
           const look = [
             {
               fill: ["#ffffff", "#ffe9b0"],
@@ -4511,42 +4503,53 @@
             halo: "#ff2b4a",
             dots: [4, 0],
           };
-          x.clearRect(0, 0, o.width, o.height);
-          x.lineJoin = "round";
-          lines.forEach((l, i) => {
-            const cx = o.width / 2,
-              cy0 = o.height / 2 + (i - (lines.length - 1) / 2) * lh,
-              g = x.createLinearGradient(0, cy0 - fs * 0.45, 0, cy0 + fs * 0.4);
-            g.addColorStop(0, look.fill[0]);
-            g.addColorStop(1, look.fill[1]);
-            // 1) quầng sáng  2) viền dày  3) ruột chữ (thêm nét mảnh cùng màu cho font viết tay bớt mỏng)
-            x.shadowColor = look.halo;
-            x.shadowBlur = fs * 0.3;
-            x.strokeStyle = look.edge;
-            x.lineWidth = fs * 0.11;
-            x.strokeText(l, cx, cy0);
-            x.strokeText(l, cx, cy0);
-            x.shadowBlur = 0;
-            x.strokeText(l, cx, cy0);
-            x.fillStyle = g;
-            x.strokeStyle = g;
-            x.lineWidth = fs * 0.022;
-            x.strokeText(l, cx, cy0);
-            x.fillText(l, cx, cy0);
-          });
-          const max = [600, 1100, 1600][SH.q];
-          if (pts.length > max) {
-            const e = pts.length / max;
-            pts = Array.from({ length: max }, (_, i) => pts[(i * e) | 0]);
-          }
-          const top = Math.max(64, vh * 0.21 - o.height / 2),
-            cy = top + o.height / 2;
+          const old = document.getElementById("fin");
+          if (old) old.remove();
+          const K = Math.min(devicePixelRatio || 1, 3),
+            f = document.createElement("canvas");
+          f.id = "fin";
+          f.width = Math.ceil(vw * K);
+          f.height = Math.ceil(H * K);
+          f.style.cssText =
+            "position:fixed;left:0;top:" +
+            top +
+            "px;width:" +
+            vw +
+            "px;height:" +
+            H +
+            "px;pointer-events:none;opacity:0;transition:opacity .7s";
+          const y = f.getContext("2d");
+          y.scale(K, K);
+          font(y);
+          y.lineJoin = "round";
+          const g = y.createLinearGradient(
+            0,
+            H / 2 - fs * 0.4,
+            0,
+            H / 2 + fs * 0.4,
+          );
+          g.addColorStop(0, look.fill[0]);
+          g.addColorStop(1, look.fill[1]);
+          y.strokeStyle = look.edge;
+          y.lineWidth = fs * 0.075;
+          y.shadowColor = look.halo;
+          y.shadowBlur = fs * 0.22 * K;
+          y.strokeText(text, vw / 2, H / 2);
+          y.shadowBlur = 0;
+          y.strokeText(text, vw / 2, H / 2);
+          y.fillStyle = g;
+          y.fillText(text, vw / 2, H / 2);
+          document.getElementById("c6").before(f); // nằm dưới tấm thiệp nên mở thiệp thì chữ tự chìm xuống
+          setTimeout(() => (f.style.opacity = 1), 2300);
+          setTimeout(() => (f.style.opacity = 0), 5700);
+          setTimeout(() => f.remove(), 6600);
+          // 3) hạt: bung ra từ giữa rồi tụ vào đúng nét chữ
           txt = {
             t: SH.now(),
-            img: o,
+            img: document.createElement("canvas"),
             top,
             cy,
-            h: o.height,
+            h: H * 1.5,
             pts: pts.map((p) => ({
               tx: p[0],
               ty: p[1] + top,
@@ -4564,7 +4567,6 @@
               if (active) launch(vw * R(0.1, 0.9), vh * R(0.08, 0.3), 1.1);
             }, i * 260);
         }
-
         // ===== chạm: thiệp được ưu tiên, phần còn lại chia 3 vùng cây / trời / làng =====
         touch.addEventListener("pointerdown", (e) => {
           if (!active || SH.cardHidden) return;
